@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hayward Black Hole Explorer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700&display=swap');
+
+  :root {
+    --bg: #050810;
+    --surface: #0c1120;
+    --surface2: #111827;
+    --border: rgba(99,179,237,0.15);
+    --accent: #63b3ed;
+    --accent2: #f6ad55;
+    --accent3: #68d391;
+    --accent4: #fc8181;
+    --accent5: #b794f4;
+    --text: #e2e8f0;
+    --muted: #718096;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Starfield background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(1px 1px at 20% 30%, rgba(255,255,255,0.6) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 10%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 70%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 10% 80%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 60%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 35% 50%, rgba(255,255,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 65% 90%, rgba(255,255,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 75% 40%, rgba(255,255,255,0.3) 0%, transparent 100%),
+      radial-gradient(2px 2px at 15% 15%, rgba(255,255,255,0.2) 0%, transparent 100%),
+      radial-gradient(2px 2px at 85% 85%, rgba(255,255,255,0.2) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+  }
+
+  /* Header */
+  .header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+  .header h1 {
+    font-family: var(--sans);
+    font-size: 2rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent5) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.4rem;
+  }
+  .header .metric-line {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* Main grid */
+  .main-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  /* Panel */
+  .panel {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 16px;
+    padding: 1.25rem;
+  }
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+
+  /* Sliders */
+  .slider-group { margin-bottom: 1.1rem; }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .slider-name {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  input[type=range] {
+    width: 100%;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: var(--surface2);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    box-shadow: 0 0 8px rgba(99,179,237,0.5);
+    transition: box-shadow 0.2s;
+  }
+  input[type=range]:hover::-webkit-slider-thumb {
+    box-shadow: 0 0 14px rgba(99,179,237,0.8);
+  }
+  .slider-range {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* Status badge */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    margin-bottom: 1rem;
+    width: 100%;
+  }
+  .status-ok   { background: rgba(104,211,145,0.12); color: #68d391; border: 0.5px solid rgba(104,211,145,0.3); }
+  .status-warn { background: rgba(246,173,85,0.12);  color: #f6ad55; border: 0.5px solid rgba(246,173,85,0.3); }
+  .status-err  { background: rgba(252,129,129,0.12); color: #fc8181; border: 0.5px solid rgba(252,129,129,0.3); }
+  .status-dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot-ok  { background: #68d391; box-shadow: 0 0 6px #68d391; }
+  .dot-warn{ background: #f6ad55; box-shadow: 0 0 6px #f6ad55; }
+  .dot-err { background: #fc8181; box-shadow: 0 0 6px #fc8181; }
+
+  /* Metric cards */
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  .metric-card {
+    background: var(--surface2);
+    border: 0.5px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .metric-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+  .metric-unit { font-size: 0.7rem; color: var(--muted); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 0.5rem;
+  }
+  .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .leg-line {
+    width: 24px;
+    height: 2px;
+    border-radius: 1px;
+    flex-shrink: 0;
+  }
+  .leg-dashed {
+    border-top: 2px dashed;
+    background: none !important;
+    height: 0;
+  }
+
+  /* Right panel — charts */
+  .right-panel { display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 1rem;
+  }
+  .tab-btn {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 0.5px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.04em;
+  }
+  .tab-btn.active {
+    background: rgba(99,179,237,0.15);
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* Canvas */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 300px;
+  }
+
+  /* BH canvas */
+  .bh-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .bh-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+  }
+  .bh-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  /* Footer */
+  .footer {
+    text-align: center;
+    margin-top: 2rem;
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--muted);
+  }
+
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+    .bh-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <h1>Hayward Black Hole Explorer</h1>
+    <div class="metric-line">F(r) = 1 − 2mr² / (r³ + 2α²m) &nbsp;|&nbsp; Eddington-Finkelstein Metric</div>
+  </div>
+
+  <div class="main-grid">
+
+    <!-- LEFT: Controls -->
+    <div>
+      <div class="panel" style="margin-bottom:1rem">
+        <div class="panel-title">Parameters</div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Mass &nbsp;<em>m</em></span>
+            <span class="slider-val" id="lm">1.00 M</span>
+          </div>
+          <input type="range" id="sm" min="0.5" max="3" step="0.05" value="1">
+          <div class="slider-range"><span>0.5M</span><span>3.0M</span></div>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Regularization &nbsp;<em>α</em></span>
+            <span class="slider-val" id="la">0.30 M</span>
+          </div>
+          <input type="range" id="sa" min="0" max="1.4" step="0.01" value="0.3">
+          <div class="slider-range"><span>0</span><span>1.4M</span></div>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Impact parameter &nbsp;<em>b</em></span>
+            <span class="slider-val" id="lb">5.20 M</span>
+          </div>
+          <input type="range" id="sb" min="1" max="15" step="0.05" value="5.2">
+          <div class="slider-range"><span>1M</span><span>15M</span></div>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Photon energy &nbsp;<em>E</em></span>
+            <span class="slider-val" id="le">1.00</span>
+          </div>
+          <input type="range" id="se" min="0.1" max="3" step="0.05" value="1">
+          <div class="slider-range"><span>0.1</span><span>3.0</span></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:1rem">
+        <div class="panel-title">Horizon Status</div>
+        <div id="status-badge"></div>
+        <div style="font-family:var(--mono);font-size:0.7rem;color:var(--muted)">
+          α<sub>crit</sub> = <span id="acrit-val" style="color:var(--accent2)">0.770</span> M
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:1rem">
+        <div class="panel-title">Computed Quantities</div>
+        <div class="metric-grid">
+          <div class="metric-card">
+            <div class="metric-label">Outer horizon r₊</div>
+            <div class="metric-val" id="cv-rh" style="color:#68d391">—</div>
+            <div class="metric-unit">M</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Inner horizon r₋</div>
+            <div class="metric-val" id="cv-ri" style="color:#718096">—</div>
+            <div class="metric-unit">M</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Photon sphere rₚₕ</div>
+            <div class="metric-val" id="cv-rph" style="color:#f6ad55">—</div>
+            <div class="metric-unit">M</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Critical b_ph</div>
+            <div class="metric-val" id="cv-bph" style="color:#b794f4">—</div>
+            <div class="metric-unit">M</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Shadow radius</div>
+            <div class="metric-val" id="cv-rs" style="color:#63b3ed">—</div>
+            <div class="metric-unit">M</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Hawking temp T</div>
+            <div class="metric-val" id="cv-th" style="color:#fc8181">—</div>
+            <div class="metric-unit">1/M</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Legend</div>
+        <div class="legend">
+          <div class="leg-item"><div class="leg-line" style="background:#63b3ed"></div>V_eff(r) / F(r)</div>
+          <div class="leg-item"><div class="leg-line" style="background:#fc8181"></div>E²/b² energy level</div>
+          <div class="leg-item"><div class="leg-line leg-dashed" style="border-color:#68d391;width:24px"></div>r₊ outer horizon</div>
+          <div class="leg-item"><div class="leg-line leg-dashed" style="border-color:#718096;width:24px"></div>r₋ inner horizon</div>
+          <div class="leg-item"><div class="leg-line leg-dashed" style="border-color:#f6ad55;width:24px"></div>rₚₕ photon sphere</div>
+          <div class="leg-item"><div class="leg-line" style="background:#b794f4;height:1px;border-top:2px dotted #b794f4;background:none;width:24px"></div>b_ph critical impact</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Charts -->
+    <div class="right-panel">
+
+      <!-- Plot panel -->
+      <div class="panel">
+        <div class="panel-title">Potential & Geodesics</div>
+        <div class="tabs">
+          <button class="tab-btn active" onclick="setTab(0)">V_eff(r)</button>
+          <button class="tab-btn" onclick="setTab(1)">Lapse F(r)</button>
+          <button class="tab-btn" onclick="setTab(2)">Both</button>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="mainChart" role="img" aria-label="Hayward black hole effective potential plot with event horizon and photon sphere markers">Interactive potential plot.</canvas>
+        </div>
+      </div>
+
+      <!-- Black hole visualizations -->
+      <div class="panel">
+        <div class="panel-title">Visual — Cross Section &amp; Shadow</div>
+        <div class="bh-row">
+          <div>
+            <div class="bh-wrap">
+              <canvas id="bhCanvas" role="img" aria-label="Black hole cross section showing event horizon, photon sphere, and shadow region"></canvas>
+            </div>
+            <div class="bh-label">Cross-section view</div>
+          </div>
+          <div>
+            <div class="bh-wrap">
+              <canvas id="shadowCanvas" role="img" aria-label="Black hole shadow and photon ring as seen by distant observer"></canvas>
+            </div>
+            <div class="bh-label">Observer shadow &amp; photon ring</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="footer">
+    Hayward (2006) regular black hole &nbsp;|&nbsp; F(r) = 1 − 2mr²/(r³ + 2α²m) &nbsp;|&nbsp; G = c = 1
+  </div>
+
+</div>
+
+<script>
+/* ── Physics functions ── */
+function F(r, m, a) {
+  if (r <= 0) return 0;
+  return 1 - (2 * m * r * r) / (r * r * r + 2 * a * a * m);
+}
+
+function Fp(r, m, a) {
+  if (r <= 0) return 0;
+  let D = r * r * r + 2 * a * a * m;
+  let num = 4 * m * r * (r * r * r - 2 * a * a * m);
+  return -num / (D * D);
+}
+
+function Veff(r, m, a) {
+  if (r <= 0) return 0;
+  return F(r, m, a) / (r * r);
+}
+
+function findRoots(m, a) {
+  let roots = [], N = 8000, rmin = 0.02, rmax = 25;
+  let prev = F(rmin, m, a);
+  for (let i = 1; i <= N; i++) {
+    let r = rmin + (rmax - rmin) * i / N;
+    let cur = F(r, m, a);
+    if (prev * cur < 0) {
+      let lo = r - (rmax - rmin) / N, hi = r;
+      for (let j = 0; j < 60; j++) {
+        let mid = (lo + hi) / 2;
+        if (F(mid, m, a) * F(lo, m, a) < 0) hi = mid; else lo = mid;
+      }
+      roots.push((lo + hi) / 2);
+    }
+    prev = cur;
+  }
+  return roots;
+}
+
+function findPhotonSphere(m, a) {
+  let N = 8000, rmin = 0.1, rmax = 25;
+  let best = null, bestVal = 1e9;
+  for (let i = 0; i <= N; i++) {
+    let r = rmin + (rmax - rmin) * i / N;
+    let val = Math.abs(r * Fp(r, m, a) - 2 * F(r, m, a));
+    if (val < bestVal) { bestVal = val; best = r; }
+  }
+  if (!best || bestVal > 0.05) return null;
+  let lo = Math.max(0.05, best - 1), hi = best + 1;
+  let flo = lo * Fp(lo, m, a) - 2 * F(lo, m, a);
+  let fhi = hi * Fp(hi, m, a) - 2 * F(hi, m, a);
+  if (flo * fhi > 0) return best;
+  for (let j = 0; j < 80; j++) {
+    let mid = (lo + hi) / 2;
+    let fm = mid * Fp(mid, m, a) - 2 * F(mid, m, a);
+    if (flo * fm < 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+  }
+  return (lo + hi) / 2;
+}
+
+function hawkingTemp(rh, m, a) {
+  if (!rh) return null;
+  return Math.abs(Fp(rh, m, a)) / (4 * Math.PI);
+}
+
+/* ── State ── */
+let currentTab = 0;
+let mainChart = null;
+
+/* ── Getters ── */
+function getParams() {
+  return {
+    m: parseFloat(document.getElementById('sm').value),
+    a: parseFloat(document.getElementById('sa').value),
+    b: parseFloat(document.getElementById('sb').value),
+    E: parseFloat(document.getElementById('se').value)
+  };
+}
+
+/* ── Tab ── */
+function setTab(t) {
+  currentTab = t;
+  document.querySelectorAll('.tab-btn').forEach((el, i) => el.classList.toggle('active', i === t));
+  update();
+}
+
+/* ── Main update ── */
+function update() {
+  const { m, a, b, E } = getParams();
+
+  document.getElementById('lm').textContent = m.toFixed(2) + ' M';
+  document.getElementById('la').textContent = a.toFixed(2) + ' M';
+  document.getElementById('lb').textContent = b.toFixed(2) + ' M';
+  document.getElementById('le').textContent = E.toFixed(2);
+
+  const acrit = 4 * m / (3 * Math.sqrt(3));
+  document.getElementById('acrit-val').textContent = acrit.toFixed(3);
+
+  const roots = findRoots(m, a);
+  const rph = findPhotonSphere(m, a);
+  const rp = roots.length >= 1 ? roots[roots.length - 1] : null;
+  const ri = roots.length >= 2 ? roots[0] : null;
+  const bph = rph ? rph / Math.sqrt(Math.max(1e-9, F(rph, m, a))) : null;
+  const T = hawkingTemp(rp, m, a);
+
+  document.getElementById('cv-rh').textContent  = rp  ? rp.toFixed(3)   : '—';
+  document.getElementById('cv-ri').textContent  = ri  ? ri.toFixed(3)   : '—';
+  document.getElementById('cv-rph').textContent = rph ? rph.toFixed(3)  : '—';
+  document.getElementById('cv-bph').textContent = bph ? bph.toFixed(3)  : '—';
+  document.getElementById('cv-rs').textContent  = bph ? bph.toFixed(3)  : '—';
+  document.getElementById('cv-th').textContent  = T   ? T.toFixed(4)    : '—';
+
+  /* Status */
+  const sb = document.getElementById('status-badge');
+  if (a < acrit - 0.01) {
+    sb.innerHTML = `<div class="status-badge status-ok"><div class="status-dot dot-ok"></div>Two horizons &mdash; normal black hole</div>`;
+  } else if (Math.abs(a - acrit) <= 0.01) {
+    sb.innerHTML = `<div class="status-badge status-warn"><div class="status-dot dot-warn"></div>Extremal &mdash; r₋ ≈ r₊</div>`;
+  } else {
+    sb.innerHTML = `<div class="status-badge status-err"><div class="status-dot dot-err"></div>No horizon &mdash; regular object</div>`;
+  }
+
+  updateChart(m, a, b, E, rp, ri, rph, bph);
+  drawBH(m, a, rp, ri, rph, bph);
+  drawShadow(m, a, rph, bph, b);
+}
+
+/* ── Chart ── */
+function buildChartData(m, a, b, E) {
+  const N = 400, rmin = 0.05, rmax = 18;
+  const labels = [], d1 = [], d2 = [], d3 = [];
+  for (let i = 0; i < N; i++) {
+    const r = rmin + (rmax - rmin) * i / (N - 1);
+    labels.push(r.toFixed(3));
+    const v = Veff(r, m, a);
+    d1.push(Math.min(Math.max(v, -0.08), 0.55));
+    d2.push(E * E / (b * b));
+    d3.push(Math.min(Math.max(F(r, m, a), -1.5), 1.5));
+  }
+  return { labels, d1, d2, d3 };
+}
+
+function updateChart(m, a, b, E, rp, ri, rph, bph) {
+  const { labels, d1, d2, d3 } = buildChartData(m, a, b, E);
+
+  const showVeff  = currentTab === 0 || currentTab === 2;
+  const showF     = currentTab === 1 || currentTab === 2;
+  const yLabel    = currentTab === 1 ? 'F(r) — lapse function' : 'V_eff(r)';
+
+  /* Vertical line plugin (manual) */
+  const vertLines = [];
+  if (rp)  vertLines.push({ r: rp,  color: '#68d391', label: 'r₊' });
+  if (ri)  vertLines.push({ r: ri,  color: '#718096', label: 'r₋' });
+  if (rph) vertLines.push({ r: rph, color: '#f6ad55', label: 'rₚₕ'});
+
+  const vertPlugin = {
+    id: 'vertLines',
+    afterDraw(chart) {
+      const ctx = chart.ctx;
+      const xScale = chart.scales.x;
+      const yScale = chart.scales.y;
+      vertLines.forEach(vl => {
+        const xPos = xScale.getPixelForValue(vl.r.toFixed(3));
+        ctx.save();
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = vl.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(xPos, yScale.top);
+        ctx.lineTo(xPos, yScale.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = vl.color;
+        ctx.font = '10px Space Mono, monospace';
+        ctx.fillText(vl.label, xPos + 3, yScale.top + 14);
+        ctx.restore();
+      });
+    }
+  };
+
+  const datasets = [];
+  if (showVeff) {
+    datasets.push({
+      label: 'V_eff(r)',
+      data: d1,
+      borderColor: '#63b3ed',
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      fill: false,
+      yAxisID: 'y'
+    });
+    datasets.push({
+      label: 'E²/b²',
+      data: d2,
+      borderColor: '#fc8181',
+      borderWidth: 1.5,
+      borderDash: [5, 4],
+      pointRadius: 0,
+      tension: 0,
+      fill: false,
+      yAxisID: 'y'
+    });
+  }
+  if (showF) {
+    datasets.push({
+      label: 'F(r)',
+      data: d3,
+      borderColor: showVeff ? '#b794f4' : '#63b3ed',
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.3,
+      fill: false,
+      yAxisID: 'y'
+    });
+  }
+
+  if (!mainChart) {
+    mainChart = new Chart(document.getElementById('mainChart'), {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0c1120',
+            borderColor: 'rgba(99,179,237,0.3)',
+            borderWidth: 1,
+            titleColor: '#63b3ed',
+            bodyColor: '#e2e8f0',
+            titleFont: { family: 'Space Mono', size: 11 },
+            bodyFont:  { family: 'Space Mono', size: 11 },
+            callbacks: {
+              title: items => 'r = ' + parseFloat(items[0].label).toFixed(2) + ' M',
+              label: item => item.dataset.label + ': ' + item.raw.toFixed(5)
+            }
+          }
+        },
+        scales: {
+          x: {
+            title: { display: true, text: 'r / M', color: '#718096', font: { family: 'Space Mono', size: 11 } },
+            ticks: {
+              color: '#718096',
+              font: { family: 'Space Mono', size: 10 },
+              maxTicksLimit: 10,
+              callback(val, i) { return parseFloat(this.getLabelForValue(val)).toFixed(1); }
+            },
+            grid: { color: 'rgba(99,179,237,0.07)' }
+          },
+          y: {
+            min: currentTab === 1 ? -1.3 : -0.05,
+            max: currentTab === 1 ?  1.3 :  0.5,
+            title: { display: true, text: yLabel, color: '#718096', font: { family: 'Space Mono', size: 11 } },
+            ticks: { color: '#718096', font: { family: 'Space Mono', size: 10 } },
+            grid: { color: 'rgba(99,179,237,0.07)' }
+          }
+        }
+      },
+      plugins: [vertPlugin]
+    });
+  } else {
+    mainChart.data.labels = labels;
+    mainChart.data.datasets = datasets;
+    mainChart.options.scales.y.min = currentTab === 1 ? -1.3 : -0.05;
+    mainChart.options.scales.y.max = currentTab === 1 ?  1.3 :  0.5;
+    mainChart.options.scales.y.title.text = yLabel;
+    mainChart.update('none');
+  }
+}
+
+/* ── BH Cross Section ── */
+function drawBH(m, a, rp, ri, rph, bph) {
+  const canvas = document.getElementById('bhCanvas');
+  const size = canvas.parentElement.offsetWidth;
+  canvas.width  = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size / 2, cy = size / 2;
+  const scale = size / (14 * m);
+
+  /* Glow background */
+  const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.55);
+  bgGrad.addColorStop(0,   'rgba(99,179,237,0.04)');
+  bgGrad.addColorStop(0.5, 'rgba(99,179,237,0.01)');
+  bgGrad.addColorStop(1,   'transparent');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  function circle(r, fillStyle, strokeStyle, dash, lineWidth, alpha) {
+    if (!r || r <= 0) return;
+    const px = r * scale;
+    ctx.save();
+    ctx.globalAlpha = alpha || 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, px, 0, Math.PI * 2);
+    if (fillStyle) { ctx.fillStyle = fillStyle; ctx.fill(); }
+    if (strokeStyle) {
+      ctx.strokeStyle = strokeStyle;
+      ctx.lineWidth = lineWidth || 1.5;
+      if (dash) ctx.setLineDash(dash);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* Shadow region (bph) */
+  if (bph) {
+    const shadowGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, bph * scale);
+    shadowGrad.addColorStop(0,   'rgba(0,0,0,0.98)');
+    shadowGrad.addColorStop(0.85,'rgba(5,8,16,0.95)');
+    shadowGrad.addColorStop(1,   'rgba(10,20,40,0.3)');
+    circle(bph, shadowGrad, null, null, null, 1);
+    /* Shadow ring glow */
+    circle(bph, null, 'rgba(99,179,237,0.25)', [], 3);
+    circle(bph, null, 'rgba(99,179,237,0.6)', [], 1);
+  }
+
+  /* Photon sphere ring */
+  if (rph) {
+    circle(rph, null, '#f6ad55', [5, 4], 2);
+    /* Orbit glow */
+    const phGrad = ctx.createRadialGradient(cx, cy, rph * scale - 4, cx, cy, rph * scale + 4);
+    phGrad.addColorStop(0,   'rgba(246,173,85,0.15)');
+    phGrad.addColorStop(1,   'transparent');
+    circle(rph + 0.4, phGrad, null, null, null, 1);
+  }
+
+  /* Inner horizon */
+  if (ri) {
+    circle(ri, null, 'rgba(113,128,150,0.7)', [3, 5], 1.5);
+  }
+
+  /* Event horizon — filled black with glowing edge */
+  if (rp) {
+    const ehGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rp * scale);
+    ehGrad.addColorStop(0,   '#000000');
+    ehGrad.addColorStop(0.8, '#020408');
+    ehGrad.addColorStop(1,   '#050810');
+    circle(rp, ehGrad, null, null, null, 1);
+    /* Glow ring around event horizon */
+    for (let i = 3; i >= 1; i--) {
+      ctx.save();
+      ctx.globalAlpha = 0.08 * i;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rp * scale + i * 2, 0, Math.PI * 2);
+      ctx.strokeStyle = '#68d391';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
+    circle(rp, null, '#68d391', [], 1.5);
+  }
+
+  /* Labels */
+  ctx.font = `bold 10px 'Space Mono', monospace`;
+  if (bph) {
+    ctx.fillStyle = 'rgba(99,179,237,0.8)';
+    ctx.fillText('b_ph = ' + bph.toFixed(2) + 'M', cx + bph * scale + 4, cy - 4);
+  }
+  if (rph) {
+    ctx.fillStyle = '#f6ad55';
+    ctx.fillText('r_ph = ' + rph.toFixed(2) + 'M', cx + rph * scale + 4, cy + 14);
+  }
+  if (rp) {
+    ctx.fillStyle = '#68d391';
+    ctx.fillText('r₊ = ' + rp.toFixed(2) + 'M', cx - rp * scale - 4, cy - 4);
+    ctx.textAlign = 'right';
+  }
+  ctx.textAlign = 'left';
+}
+
+/* ── Shadow View ── */
+function drawShadow(m, a, rph, bph, b_slider) {
+  const canvas = document.getElementById('shadowCanvas');
+  const size = canvas.parentElement.offsetWidth;
+  canvas.width  = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, size, size);
+
+  const cx = size / 2, cy = size / 2;
+  const scale = size / (20 * m);
+
+  /* Deep space background with subtle stars */
+  ctx.fillStyle = '#000005';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 80; i++) {
+    const sx = Math.random() * size;
+    const sy = Math.random() * size;
+    const sr = Math.random() * 1.2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(255,255,255,${0.1 + Math.random() * 0.4})`;
+    ctx.fill();
+  }
+
+  if (!bph) {
+    ctx.fillStyle = 'rgba(252,129,129,0.7)';
+    ctx.font = '12px Space Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('No photon sphere', cx, cy);
+    ctx.textAlign = 'left';
+    return;
+  }
+
+  /* Outer accretion glow */
+  const outerR = bph * scale * 2.5;
+  const accGrad = ctx.createRadialGradient(cx, cy, bph * scale * 1.1, cx, cy, outerR);
+  accGrad.addColorStop(0,   'rgba(246,173,85,0.18)');
+  accGrad.addColorStop(0.3, 'rgba(252,129,129,0.08)');
+  accGrad.addColorStop(0.7, 'rgba(99,179,237,0.04)');
+  accGrad.addColorStop(1,   'transparent');
+  ctx.beginPath();
+  ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+  ctx.fillStyle = accGrad;
+  ctx.fill();
+
+  /* Photon ring (bright) */
+  const ringWidth = Math.max(2, bph * scale * 0.06);
+  for (let r = 0; r < 3; r++) {
+    const ringGrad = ctx.createRadialGradient(cx, cy, bph * scale - ringWidth * (r + 2), cx, cy, bph * scale + ringWidth * (r + 2));
+    ringGrad.addColorStop(0,   'transparent');
+    ringGrad.addColorStop(0.4, `rgba(255,220,100,${0.6 / (r + 1)})`);
+    ringGrad.addColorStop(0.5, `rgba(255,255,200,${0.9 / (r + 1)})`);
+    ringGrad.addColorStop(0.6, `rgba(255,140,50,${0.6 / (r + 1)})`);
+    ringGrad.addColorStop(1,   'transparent');
+    ctx.beginPath();
+    ctx.arc(cx, cy, bph * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = ringGrad;
+    ctx.lineWidth = ringWidth * (r + 1) * 1.5;
+    ctx.stroke();
+  }
+
+  /* Shadow interior */
+  const shadowGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, bph * scale);
+  shadowGrad.addColorStop(0,    '#000000');
+  shadowGrad.addColorStop(0.92, '#000000');
+  shadowGrad.addColorStop(1,    'rgba(0,0,0,0.7)');
+  ctx.beginPath();
+  ctx.arc(cx, cy, bph * scale * 0.98, 0, Math.PI * 2);
+  ctx.fillStyle = shadowGrad;
+  ctx.fill();
+
+  /* b_slider line — show where chosen impact parameter is */
+  if (b_slider) {
+    const bpx = b_slider * scale;
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(183,148,244,0.6)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, bpx, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* Labels */
+  ctx.font = `10px 'Space Mono', monospace`;
+  ctx.textAlign = 'center';
+
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillText('Shadow', cx, cy + 4);
+
+  ctx.fillStyle = 'rgba(255,220,100,0.8)';
+  ctx.fillText('Photon ring  b_ph = ' + bph.toFixed(2) + 'M', cx, size - 12);
+
+  if (b_slider) {
+    ctx.fillStyle = 'rgba(183,148,244,0.7)';
+    ctx.fillText('b = ' + b_slider.toFixed(2) + 'M (slider)', cx, size - 26);
+  }
+  ctx.textAlign = 'left';
+}
+
+/* ── Event listeners ── */
+document.querySelectorAll('input[type=range]').forEach(el => {
+  el.addEventListener('input', update);
+});
+
+/* ── Init ── */
+window.addEventListener('load', () => {
+  update();
+});
+window.addEventListener('resize', () => {
+  drawBH(...lastDrawArgs);
+});
+
+/* Track last args for resize */
+let lastDrawArgs = [1, 0.3, 1.85, null, 3, 5.2];
+const origDrawBH = drawBH;
+</script>
+</body>
+</html>
